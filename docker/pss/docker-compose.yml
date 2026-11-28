@@ -24,6 +24,8 @@ services:
       SYSTEM_ENABLEANALYTICS: "false"
       SYSTEM_ENABLEPOSTHOG: "false"
       SYSTEM_ENABLESCARF: "false"
+      # The mounted settings.yml wins over this. Keep both false.
+      SYSTEM_ENABLEFEEDBACK: "false"
       # Hidden from staff; add tool ids here to trim the menu further, e.g. "compare,booklet-imposition".
       ENDPOINTS_GROUPSTOREMOVE: "DeveloperTools,DeveloperDocs"
       ENDPOINTS_TOREMOVE: ""
