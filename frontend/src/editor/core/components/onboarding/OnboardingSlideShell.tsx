@@ -60,7 +60,7 @@ export function ShellHero({
 }) {
   if (appIcon) {
     return (
-      <img src={stirlingMark} alt="Stirling" className={styles.heroAppIcon} />
+      <img src={stirlingMark} alt="BytePaper" className={styles.heroAppIcon} />
     );
   }
   return <div className={styles.heroTile}>{children}</div>;
@@ -197,7 +197,7 @@ function ShellHeader({
           aria-hidden="true"
           className={styles.brandLogo}
         />
-        <span className={styles.wordmark}>Stirling</span>
+        <span className={styles.wordmark}>BytePaper</span>
       </div>
       <div className={styles.headerRight}>
         {stepLabel && <span className={styles.stepPill}>{stepLabel}</span>}
