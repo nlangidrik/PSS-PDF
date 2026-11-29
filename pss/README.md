@@ -45,6 +45,8 @@ solely through nginx behind the PSS Google sign-in (`pss.edu.mh` accounts).
 
 ## Production deploy checklist
 
+The VM steps are in [docs/DEPLOY-PRODUCTION.md](../docs/DEPLOY-PRODUCTION.md).
+
 The editor reads `docker/pss/data/configs/settings.yml`. That file is not committed, and it
 overrides compose environment variables. On each machine, including one that already has a
 mounted file, set:
