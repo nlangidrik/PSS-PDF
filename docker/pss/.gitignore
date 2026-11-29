@@ -1,0 +1,2 @@
+# The root ignore rule hides .env*. This file is the committed default.
+!.env.example

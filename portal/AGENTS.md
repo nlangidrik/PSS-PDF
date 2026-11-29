@@ -38,7 +38,7 @@
 - A user who is missing, inactive, soft-deleted, or outside the domain is 401 even when the JWT is still valid.
 
 ## Docker and ports
-- `pss-pdf-portal` publishes `127.0.0.1:3002:3000`. `pss-pdf-portal-db` has no host port. `dev.sh` adds `127.0.0.1:5435` from `docker-compose.dev.yml`. Volume `pss_pdf_portal_pg`. Network `pss-pdf-portal-network`.
+- `pss-pdf-portal` publishes `${BIND_IP:-127.0.0.1}:3002:3000`. `BIND_IP` comes from `portal/.env`. `pss-pdf-portal-db` has no host port. `dev.sh` adds `127.0.0.1:5435` from `docker-compose.dev.yml`. Volume `pss_pdf_portal_pg`. Network `pss-pdf-portal-network`.
 - Timezone `Pacific/Majuro`. Entrypoint runs `prisma migrate deploy`, then `npm start`.
 - `DATABASE_URL` inside Compose uses host `portal-db`. `.env.local` uses `localhost:5435`.
 - Do not reuse Sign-Dock `3001`/`5434` or the editor's `8090`.

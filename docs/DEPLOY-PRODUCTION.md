@@ -1,10 +1,10 @@
 # Deploy BytePaper on the production VM
 
-The VM is the Proxmox community Docker helper: Debian 13, hostname `bytepaper`, Cloud-Init user (not root), SSH key login, DNS from the AD domain controllers, search domain `ad.pss.edu.mh`. Docker Engine and the compose plugin are already installed. nginx runs on this same VM. The public name is `pdf.pss.edu.mh`.
+The BytePaper VM is the Proxmox community Docker helper: Debian 13, hostname `bytepaper`, Cloud-Init user (not root), SSH key login, DNS from the AD domain controllers, search domain `ad.pss.edu.mh`. Docker Engine and the compose plugin are already installed. nginx runs on a separate VM (`NGINX_IP`). The public name is `pdf.pss.edu.mh`. The checkout is `/opt/bytepaper`.
 
-The editor listens on `127.0.0.1:8090`. The portal listens on `127.0.0.1:3002`. Postgres has no host port. Staff reach both only through nginx.
+Docker publishes the editor on `${BIND_IP:-127.0.0.1}:8090` and the portal on `${BIND_IP:-127.0.0.1}:3002`. Production sets `BIND_IP=192.168.84.86` in the `.env` file beside each compose file. Postgres has no host port. Staff reach both only through the nginx VM.
 
-Run these commands as the Cloud-Init user. `sudo` is required for packages, nginx, ufw, and cron. Do not clone or build as root.
+Run the BytePaper commands as the Cloud-Init user. `sudo` is required for packages, the firewall, and cron. Do not clone or build as root. nginx and certificate commands run on the nginx VM.
 
 ## 1. Confirm the VM, then patch it
 
@@ -28,7 +28,7 @@ Docker is already installed. These two version commands are the check. Do not in
 ```bash
 sudo apt update
 sudo apt full-upgrade -y
-sudo apt install -y unattended-upgrades apt-listchanges nginx certbot python3-certbot-nginx ufw
+sudo apt install -y unattended-upgrades apt-listchanges ufw iptables-persistent
 sudo dpkg-reconfigure -f noninteractive unattended-upgrades
 sudo systemctl enable --now unattended-upgrades
 ```
@@ -64,20 +64,19 @@ Allow SSH only from the IT subnet. Replace `10.0.0.0/24` before enabling ufw. A 
 ```bash
 sudo ufw default deny incoming
 sudo ufw default allow outgoing
-sudo ufw allow 80/tcp
-sudo ufw allow 443/tcp
 sudo ufw allow from 10.0.0.0/24 to any port 22 proto tcp comment 'SSH from IT'
 sudo ufw enable
 sudo ufw status verbose
 ```
 
-Nothing else is opened. 8090, 3002, and 5432 stay closed because those processes bind to localhost or to the Docker network only.
+Do not open 80 or 443 here. Those ports belong to the nginx VM. Docker bypasses ufw for published ports, so 8090 and 3002 are closed to everyone except `NGINX_IP` with the `DOCKER-USER` rules in section 6, after the containers are up.
 
 ## 4. Clone and create portal/.env
 
 ```bash
-git clone --branch feature/bytepaper-rebrand https://github.com/nlangidrik/PSS-PDF.git "$HOME/PSS-PDF"
-cd "$HOME/PSS-PDF"
+sudo install -d -o "$USER" -g "$USER" /opt/bytepaper
+git clone --branch feature/bytepaper-rebrand https://github.com/nlangidrik/PSS-PDF.git /opt/bytepaper
+cd /opt/bytepaper
 git status -sb
 ```
 
@@ -86,7 +85,7 @@ git status -sb
 Create the portal env file and fill the secrets. This writes `portal/.env` and prints nothing secret.
 
 ```bash
-cd "$HOME/PSS-PDF/portal"
+cd "/opt/bytepaper/portal"
 cp .env.example .env
 python3 - <<'PY'
 import pathlib, secrets
@@ -109,7 +108,7 @@ PY
 Edit the two Google lines. In the `pss.edu.mh` Google Cloud project the OAuth client is Internal, the JavaScript origin is `https://pdf.pss.edu.mh`, and the redirect URI is `https://pdf.pss.edu.mh/portal/api/auth/callback/google`.
 
 ```bash
-nano "$HOME/PSS-PDF/portal/.env"
+nano "/opt/bytepaper/portal/.env"
 ```
 
 Set:
@@ -128,14 +127,34 @@ Confirm the password in `DATABASE_URL` is the same value as `POSTGRES_PASSWORD`,
 grep -E '^(NODE_ENV|ENABLE_PASSWORD_LOGIN|ALLOWED_GOOGLE_DOMAIN|POSTGRES_PASSWORD|DATABASE_URL)=' .env
 ```
 
-Do not commit `.env`.
+Do not commit `.env`. `cp .env.example .env` already sets `BIND_IP=192.168.84.86` in `portal/.env`. Compose reads that file because it is beside `portal/docker-compose.yml`.
+
+Create the editor env file. Compose reads `docker/pss/.env` because it is beside `docker/pss/docker-compose.yml`. Set `NGINX_IP` to the nginx VM. Escape the dots. Do not use `127.0.0.1`.
+
+```bash
+cd /opt/bytepaper
+cp docker/pss/.env.example docker/pss/.env
+nano docker/pss/.env
+```
+
+```bash
+BIND_IP=192.168.84.86
+NGINX_IP=192\.168\.84\.10
+```
+
+Replace `192\.168\.84\.10` with the nginx VM. Then check both files:
+
+```bash
+grep '^BIND_IP=' /opt/bytepaper/portal/.env /opt/bytepaper/docker/pss/.env
+grep '^NGINX_IP=' /opt/bytepaper/docker/pss/.env
+```
 
 ## 5. Editor settings.yml
 
 The mounted file overrides the compose environment. Copy the template, which already has feedback off, English only, and `en-US` as the default locale. The editor process is uid 1000, so the host directory must be owned by that uid or the container cannot write its config.
 
 ```bash
-cd "$HOME/PSS-PDF"
+cd "/opt/bytepaper"
 mkdir -p docker/pss/data/configs docker/pss/data/logs docker/pss/data/customFiles docker/pss/data/tessdata
 cp app/core/src/main/resources/settings.yml.template docker/pss/data/configs/settings.yml
 grep -nE '^  (defaultLocale|enableFeedback):|^  languages:' docker/pss/data/configs/settings.yml
@@ -159,7 +178,7 @@ languages: ["en-US"]
 From the repo root. The portal command names only `portal`, so the database container is not recreated when that service already exists.
 
 ```bash
-cd "$HOME/PSS-PDF"
+cd "/opt/bytepaper"
 docker compose -f docker/pss/docker-compose.yml up -d --build --force-recreate
 docker compose -f portal/docker-compose.yml up -d --build --force-recreate portal
 ```
@@ -170,7 +189,19 @@ Wait until both app containers are healthy:
 docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
 ```
 
-Expect `pss-pdf` and `pss-pdf-portal` healthy, and `pss-pdf-portal-db` healthy. The editor port is `127.0.0.1:8090->8080`. The portal port is `127.0.0.1:3002->3000`. The database line has no host port.
+Expect `pss-pdf` and `pss-pdf-portal` healthy, and `pss-pdf-portal-db` healthy. The editor port is `192.168.84.86:8090->8080`. The portal port is `192.168.84.86:3002->3000`. Neither line contains `0.0.0.0`. The database line has no host port.
+
+`DOCKER-USER` is created when Docker starts. Only `NGINX_IP` may open 8090 and 3002. Replace the address before running this. `$ext_if` is the interface with the default route.
+
+```bash
+NGINX_IP=<nginx-vm-ip>
+ext_if=$(ip -o route show default | awk '{print $5; exit}')
+sudo iptables -C DOCKER-USER -i "$ext_if" -p tcp -s "$NGINX_IP" -m conntrack --ctorigdstport 8090 -j ACCEPT 2>/dev/null || sudo iptables -I DOCKER-USER -i "$ext_if" -p tcp -s "$NGINX_IP" -m conntrack --ctorigdstport 8090 -j ACCEPT
+sudo iptables -C DOCKER-USER -i "$ext_if" -p tcp -s "$NGINX_IP" -m conntrack --ctorigdstport 3002 -j ACCEPT 2>/dev/null || sudo iptables -I DOCKER-USER -i "$ext_if" -p tcp -s "$NGINX_IP" -m conntrack --ctorigdstport 3002 -j ACCEPT
+sudo iptables -C DOCKER-USER -i "$ext_if" -p tcp -m conntrack --ctorigdstport 8090 -j DROP 2>/dev/null || sudo iptables -A DOCKER-USER -i "$ext_if" -p tcp -m conntrack --ctorigdstport 8090 -j DROP
+sudo iptables -C DOCKER-USER -i "$ext_if" -p tcp -m conntrack --ctorigdstport 3002 -j DROP 2>/dev/null || sudo iptables -A DOCKER-USER -i "$ext_if" -p tcp -m conntrack --ctorigdstport 3002 -j DROP
+sudo netfilter-persistent save
+```
 
 Seed the admin. The container already has `ADMIN_SEED_PASSWORD` from `portal/.env`. The seed sets the display name to `BytePaper Admin` and forces a password change.
 
@@ -180,18 +211,33 @@ docker exec pss-pdf-portal pnpm db:seed
 
 That prints `Seeded admin@pss.edu.mh`. The first password is the `ADMIN_SEED_PASSWORD` value in `portal/.env`.
 
-Local checks before nginx:
+Checks on the BytePaper host. These addresses are the bind address, not loopback:
 
 ```bash
-curl -fsS -o /dev/null -w 'editor %{http_code}\n' http://127.0.0.1:8090/
-curl -fsS -o /dev/null -w 'portal %{http_code}\n' http://127.0.0.1:3002/portal
+curl -fsS -o /dev/null -w 'editor %{http_code}\n' http://192.168.84.86:8090/
+curl -fsS -o /dev/null -w 'portal %{http_code}\n' http://192.168.84.86:3002/portal
 ```
 
 Both should print `200`.
 
+Tomcat's trusted proxy is `NGINX_IP` from `docker/pss/.env` (`SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES`). That value is the nginx VM, with escaped dots. It must not be `127.0.0.1`. An empty value trusts no proxy. The portal is not on loopback either: only the nginx VM can connect to port 3002, and nginx is the host that sets `X-Real-IP` and `X-Forwarded-For`.
+
 ## 7. nginx and TLS
 
-The site file proxies to `127.0.0.1:3002` and `127.0.0.1:8090` and sends `X-Real-IP`, `X-Forwarded-For`, and `X-Forwarded-Proto`. Its certificate paths are:
+These commands run on the nginx VM, not on `bytepaper`. Copy the site file across first:
+
+```bash
+scp /opt/bytepaper/portal/deploy/nginx-pdf.pss.edu.mh.conf <cloud-init-user>@<NGINX_IP>:/tmp/pdf.pss.edu.mh.conf
+```
+
+On the nginx VM, install nginx and certbot if they are not already there:
+
+```bash
+sudo apt update
+sudo apt install -y nginx certbot python3-certbot-nginx
+```
+
+The site file proxies to `192.168.84.86:3002` and `192.168.84.86:8090` and sends `X-Real-IP`, `X-Forwarded-For`, and `X-Forwarded-Proto`. `map $http_upgrade $connection_upgrade`, `log_format pss_pdf`, and `limit_req_zone` must already be defined once in the nginx `http` context. The site file does not define them. Its certificate paths are:
 
 ```text
 /etc/ssl/certs/pdf.pss.edu.mh.crt
@@ -205,7 +251,7 @@ sudo install -m 644 -o root -g root /path/to/pdf.pss.edu.mh.crt /etc/ssl/certs/p
 sudo install -m 640 -o root -g ssl-cert /path/to/pdf.pss.edu.mh.key /etc/ssl/private/pdf.pss.edu.mh.key
 ```
 
-If there is no certificate yet, obtain one with certbot before the SSL server block is enabled. DNS for `pdf.pss.edu.mh` must already point at this VM, and port 80 must be open.
+If there is no certificate yet, obtain one with certbot on the nginx VM before the SSL server block is enabled. DNS for `pdf.pss.edu.mh` must point at the nginx VM, and port 80 must be open there.
 
 ```bash
 sudo mkdir -p /var/www/html
@@ -229,14 +275,12 @@ sudo ln -sfn /etc/letsencrypt/live/pdf.pss.edu.mh/privkey.pem /etc/ssl/private/p
 Replace `<mailbox@pss.edu.mh>` with a real PSS mailbox before running certbot. Then install the real site, which replaces the bootstrap file:
 
 ```bash
-sudo cp "$HOME/PSS-PDF/portal/deploy/nginx-pdf.pss.edu.mh.conf" /etc/nginx/sites-available/pdf.pss.edu.mh.conf
+sudo cp /tmp/pdf.pss.edu.mh.conf /etc/nginx/sites-available/pdf.pss.edu.mh.conf
 sudo ln -sfn /etc/nginx/sites-available/pdf.pss.edu.mh.conf /etc/nginx/sites-enabled/pdf.pss.edu.mh.conf
 sudo rm -f /etc/nginx/sites-enabled/default /etc/nginx/sites-enabled/pdf.pss.edu.mh.bootstrap
 sudo nginx -t
 sudo systemctl reload nginx
 ```
-
-The `map` at the top of the file is valid because `sites-enabled` is included inside nginx's `http` block.
 
 Open `https://pdf.pss.edu.mh/portal` and sign in at `https://pdf.pss.edu.mh/portal/admin` with `admin@pss.edu.mh` and `ADMIN_SEED_PASSWORD`. Change that password when asked.
 
@@ -247,10 +291,10 @@ Sign in with a `@pss.edu.mh` Google account at `https://pdf.pss.edu.mh/portal/lo
 Then close the credentials API:
 
 ```bash
-cd "$HOME/PSS-PDF/portal"
+cd "/opt/bytepaper/portal"
 sed -i 's/^ENABLE_PASSWORD_LOGIN="true"/ENABLE_PASSWORD_LOGIN="false"/' .env
 grep '^ENABLE_PASSWORD_LOGIN=' .env
-cd "$HOME/PSS-PDF"
+cd "/opt/bytepaper"
 docker compose -f portal/docker-compose.yml up -d --force-recreate portal
 ```
 
@@ -264,24 +308,26 @@ On the VM:
 docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
 ```
 
-Only `pss-pdf`, `pss-pdf-portal`, and `pss-pdf-portal-db` are running. No published port contains `0.0.0.0`.
+Only `pss-pdf`, `pss-pdf-portal`, and `pss-pdf-portal-db` are running. Published ports are `192.168.84.86:8090` and `192.168.84.86:3002`. No published port contains `0.0.0.0`.
 
 Password login must not create a session. This POST is the credentials callback. The answer must not contain `next-auth.session-token`:
 
 ```bash
-curl -si -X POST 'http://127.0.0.1:3002/portal/api/auth/callback/credentials' \
+curl -si -X POST 'http://192.168.84.86:3002/portal/api/auth/callback/credentials' \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   --data 'email=admin@pss.edu.mh&password=not-the-password&json=true' \
   | grep -i -E 'HTTP/|set-cookie|session-token|error' || true
 ```
 
-From another PC, only 80 and 443 answer. These three must fail to connect:
+From a PC that is not the nginx VM, 8090 and 3002 on `192.168.84.86` must fail. 80 and 443 answer on the nginx VM's name, not on the BytePaper host. These three must fail:
 
 ```bash
-curl -sv --max-time 5 http://pdf.pss.edu.mh:8090/ ; echo exit:$?
-curl -sv --max-time 5 http://pdf.pss.edu.mh:3002/portal ; echo exit:$?
-curl -sv --max-time 5 http://pdf.pss.edu.mh:5432/ ; echo exit:$?
+curl -sv --max-time 5 http://192.168.84.86:8090/ ; echo exit:$?
+curl -sv --max-time 5 http://192.168.84.86:3002/portal ; echo exit:$?
+curl -sv --max-time 5 http://192.168.84.86:5432/ ; echo exit:$?
 ```
+
+From the nginx VM, the first two must answer. Port 5432 must still fail.
 
 This must answer:
 
@@ -319,7 +365,7 @@ The last command must show a new `.dump` file owned by root and not readable by 
 On the VM, from a clean work tree:
 
 ```bash
-cd "$HOME/PSS-PDF"
+cd "/opt/bytepaper"
 git fetch origin
 git checkout feature/bytepaper-rebrand
 git pull --ff-only origin feature/bytepaper-rebrand
@@ -352,8 +398,8 @@ Favicons are committed under `branding/icons/`, `frontend/src/editor/core/assets
 If a newer PNG exists only on a workstation, copy it onto each of those paths in the clone, then run the rebuild in section 11. Example, from the workstation, for the full logo:
 
 ```bash
-scp bytepaper-logo.png bytepaper:PSS-PDF/branding/bytepaper-logo.png
-ssh bytepaper 'cd "$HOME/PSS-PDF" && for f in frontend/src/editor/core/assets/brand/bytepaper-logo.png portal/public/branding/bytepaper-logo.png app/core/src/main/resources/static/bytepaper-logo.png; do cp branding/bytepaper-logo.png "$f"; done'
+scp bytepaper-logo.png bytepaper:/opt/bytepaper/branding/bytepaper-logo.png
+ssh bytepaper 'cd "/opt/bytepaper" && for f in frontend/src/editor/core/assets/brand/bytepaper-logo.png portal/public/branding/bytepaper-logo.png app/core/src/main/resources/static/bytepaper-logo.png; do cp branding/bytepaper-logo.png "$f"; done'
 ```
 
 Repeat with `bytepaper-icon.png` for the rail icon. Then rebuild both stacks.
@@ -363,7 +409,7 @@ Repeat with `bytepaper-icon.png` for the rail icon. Then rebuild both stacks.
 App rollback is the previous commit, then the same rebuild. This does not touch the database volume.
 
 ```bash
-cd "$HOME/PSS-PDF"
+cd "/opt/bytepaper"
 git log -2 --oneline
 git checkout <previous-commit>
 docker compose -f docker/pss/docker-compose.yml up -d --build --force-recreate
@@ -373,7 +419,7 @@ docker compose -f portal/docker-compose.yml up -d --build --force-recreate porta
 Database rollback uses the newest dump. Stop the portal first so it is not writing, restore, then start it. `--clean` drops objects that are in the dump before recreating them.
 
 ```bash
-cd "$HOME/PSS-PDF"
+cd "/opt/bytepaper"
 latest=$(sudo ls -1t /var/backups/bytepaper/pss_pdf_portal-*.dump | head -n 1)
 echo "$latest"
 docker compose -f portal/docker-compose.yml stop portal
