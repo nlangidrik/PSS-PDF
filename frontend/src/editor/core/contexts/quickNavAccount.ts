@@ -4,6 +4,7 @@ import type { IconName } from "@editor/ui/Icon";
 export interface QuickNavIdentity {
   displayName: string;
   profilePictureUrl: string | null;
+  email?: string | null;
 }
 
 /** One row of the avatar menu: a settings page worth reaching in one click. */
@@ -80,6 +81,7 @@ export function updateQuickNavAccount(
     next.signingItems === previous.signingItems &&
     next.portalAccess === previous.portalAccess &&
     next.identity?.displayName === previous.identity?.displayName &&
-    next.identity?.profilePictureUrl === previous.identity?.profilePictureUrl;
+    next.identity?.profilePictureUrl === previous.identity?.profilePictureUrl &&
+    next.identity?.email === previous.identity?.email;
   return unchanged ? previous : next;
 }

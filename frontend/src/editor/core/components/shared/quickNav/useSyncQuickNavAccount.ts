@@ -12,6 +12,7 @@ export function useSyncQuickNavAccount(): void {
   const {
     displayName,
     profilePictureUrl,
+    email,
     loading: identityLoading,
   } = useAccountIdentity();
   const { granted, settled: accessSettled } = usePortalAccessState();
@@ -25,7 +26,7 @@ export function useSyncQuickNavAccount(): void {
       isAnonymous: Boolean(isAnonymous),
       identity: identityLoading
         ? undefined
-        : { displayName, profilePictureUrl },
+        : { displayName, profilePictureUrl, email },
       signingBadge: signingSettled ? count : undefined,
       signingItems: signingSettled ? items : undefined,
       portalAccess: accessSettled ? granted : undefined,
@@ -38,6 +39,7 @@ export function useSyncQuickNavAccount(): void {
     identityLoading,
     displayName,
     profilePictureUrl,
+    email,
     signingSettled,
     items,
     count,

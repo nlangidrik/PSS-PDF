@@ -230,6 +230,7 @@ export const authOptions: NextAuthOptions = {
         session.user.mustChangePassword = token.mustChangePassword as boolean;
         if (token.email) session.user.email = token.email;
         if (typeof token.name === "string") session.user.name = token.name;
+        session.user.image = typeof token.picture === "string" ? token.picture : null;
       }
       return session;
     },
@@ -244,6 +245,7 @@ export const authOptions: NextAuthOptions = {
           token.mustChangePassword = row.mustChangePassword;
           token.name = row.name;
           token.email = row.email;
+          token.picture = row.image ?? undefined;
         } else {
           const signedIn = user as SessionUser;
           token.role = signedIn.role;
@@ -257,6 +259,7 @@ export const authOptions: NextAuthOptions = {
           token.mustChangePassword = fresh.mustChangePassword;
           token.name = fresh.name;
           token.email = fresh.email;
+          token.picture = fresh.image ?? undefined;
         }
       }
       return token;
