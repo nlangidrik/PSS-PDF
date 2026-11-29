@@ -109,7 +109,7 @@ Comments in new files follow this repo’s comment standard (`task comment-lint`
 
 | Name | Example | Where it is used |
 |---|---|---|
-| `NEXTAUTH_URL` | `https://pdf.pss.edu.mh/portal` | NextAuth. Local: `http://localhost:3002/portal` |
+| `NEXTAUTH_URL` | `https://pdf.pss.edu.mh/portal/api/auth` | NextAuth. Local: `http://localhost:3002/portal/api/auth` |
 | `NEXTAUTH_SECRET` | generated placeholder | JWT |
 | `NODE_ENV` | `development` | |
 | `DATABASE_URL` | `postgresql://postgres:postgres@portal-db:5432/pss_pdf_portal` | Compose. `.env.local` uses `localhost:5435` |
@@ -222,7 +222,7 @@ Google users are created with `mustChangePassword: false` and no password. The s
 - Allow an absolute URL only when its origin equals the origin of `NEXTAUTH_URL`.
 - Anything else, including empty, becomes `/dashboard`.
 - Editor return paths (`/`, `/api/v1/...`) stay on the site origin and are not prefixed with `/portal`.
-- In-app paths (`/dashboard`, `/portal/dashboard`) resolve under `NEXTAUTH_URL`.
+- In-app paths (`/dashboard`, `/portal/dashboard`) resolve under the portal base. `NEXTAUTH_URL` ends in `/api/auth`, and that suffix is removed first.
 - The NextAuth `redirect` callback applies this. `baseUrl` from NextAuth includes `/portal`, so the default “prefix baseUrl” behavior would send staff to the portal instead of the editor.
 
 `lib/auth-helpers.ts`: `requireAuth`, `requireAdmin`, `requireRole`, `getCurrentUser`, `canAccessResource`. `requireAdmin` allows `ADMIN` only. Lookups use the session email.
@@ -354,7 +354,7 @@ No shared names with Sign-Dock (3001 / 5434) or the editor (8090).
 
 ## Docs
 
-`portal/AGENTS.md` in the Help Desk guide shape: rules, stack, commands, architecture, auth and RBAC, the gate, Docker ports, and the quirks that bite (`basePath` vs `fetch`, `NEXTAUTH_URL` includes `/portal`, `findFirst()` for settings, proxy filename, seed password from env, editor has no login of its own).
+`portal/AGENTS.md` in the Help Desk guide shape: rules, stack, commands, architecture, auth and RBAC, the gate, Docker ports, and the quirks that bite (`basePath` vs `fetch`, `NEXTAUTH_URL` includes `/portal/api/auth`, `findFirst()` for settings, proxy filename, seed password from env, editor has no login of its own).
 
 `portal/README.md`:
 

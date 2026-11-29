@@ -2,11 +2,12 @@
 
 import { useEffect, useState, useRef } from "react"
 import { signIn } from "next-auth/react"
+import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { PssLogo } from "@/components/pss-logo"
 import { APP_NAME, APP_TAGLINE } from "@/lib/brand"
 
-export default function AdminLoginPage() {
+export default function AdminLoginPage({ passwordLogin = false }: { passwordLogin?: boolean }) {
   const searchParams = useSearchParams()
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
@@ -491,6 +492,27 @@ export default function AdminLoginPage() {
           animation: spin 0.8s linear infinite;
         }
 
+        .admin-google-note {
+          color: rgba(255, 255, 255, 0.75);
+          font-size: 14px;
+          text-align: center;
+          margin: 0 0 16px;
+        }
+
+        .admin-google-link {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 100%;
+          height: 50px;
+          background: linear-gradient(135deg, #1e40af 0%, #2563eb 50%, #1d4ed8 100%);
+          border-radius: 12px;
+          color: white;
+          font-size: 15px;
+          font-weight: 600;
+          text-decoration: none;
+        }
+
         .admin-footer {
           padding: 20px 32px 24px;
           border-top: 1px solid rgba(56, 140, 220, 0.1);
@@ -622,6 +644,7 @@ export default function AdminLoginPage() {
 
           {/* Form */}
           <div className="admin-form">
+            {passwordLogin ? (
             <form onSubmit={onSubmit}>
               {/* Email Field */}
               <div className="admin-field-label">
@@ -716,6 +739,12 @@ export default function AdminLoginPage() {
                 )}
               </button>
             </form>
+            ) : (
+              <>
+                <p className="admin-google-note">Admin sign-in is via Google.</p>
+                <Link href="/login" className="admin-google-link">Sign in with Google</Link>
+              </>
+            )}
           </div>
 
           {/* Footer */}

@@ -117,14 +117,17 @@ Set:
 GOOGLE_CLIENT_ID="the-client-id"
 GOOGLE_CLIENT_SECRET="the-client-secret"
 ALLOWED_GOOGLE_DOMAIN="pss.edu.mh"
+BOOTSTRAP_ADMIN_EMAILS="admin@pss.edu.mh"
 ```
+
+`NEXTAUTH_URL` must stay `https://pdf.pss.edu.mh/portal/api/auth`. The example file already sets that. `BOOTSTRAP_ADMIN_EMAILS` is the comma-separated list of Google accounts that become admins on sign-in.
 
 Leave `EDITOR_PUBLIC_URL` commented out. nginx serves the editor at `/`.
 
 Confirm the password in `DATABASE_URL` is the same value as `POSTGRES_PASSWORD`, and that `ENABLE_PASSWORD_LOGIN` is `true`:
 
 ```bash
-grep -E '^(NODE_ENV|ENABLE_PASSWORD_LOGIN|ALLOWED_GOOGLE_DOMAIN|POSTGRES_PASSWORD|DATABASE_URL)=' .env
+grep -E '^(NODE_ENV|ENABLE_PASSWORD_LOGIN|ALLOWED_GOOGLE_DOMAIN|NEXTAUTH_URL|BOOTSTRAP_ADMIN_EMAILS|POSTGRES_PASSWORD|DATABASE_URL)=' .env
 ```
 
 Do not commit `.env`. `cp .env.example .env` already sets `BIND_IP=192.168.84.86` in `portal/.env`. Compose reads that file because it is beside `portal/docker-compose.yml`.
@@ -285,7 +288,7 @@ Open `https://pdf.pss.edu.mh/portal` and sign in at `https://pdf.pss.edu.mh/port
 
 ## 8. Google sign-in, then turn password login off
 
-Sign in with a `@pss.edu.mh` Google account at `https://pdf.pss.edu.mh/portal/login` and open the editor from the dashboard. The editor URL is `https://pdf.pss.edu.mh/`. A missing or non-PSS Google account must be refused.
+Sign in with a `@pss.edu.mh` Google account at `https://pdf.pss.edu.mh/portal/login` and open the editor from the dashboard. The editor URL is `https://pdf.pss.edu.mh/`. A missing or non-PSS Google account must be refused. An address listed in `BOOTSTRAP_ADMIN_EMAILS` is an admin after that Google sign-in. Everyone else on the domain is a regular user.
 
 Then close the credentials API:
 

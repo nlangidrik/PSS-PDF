@@ -6,8 +6,18 @@ function nextAuthOrigin(nextAuthUrl: string): string {
   return new URL(nextAuthUrl).origin;
 }
 
+/** Portal home without the NextAuth `/api/auth` suffix. */
+function portalBase(nextAuthUrl: string): string {
+  const url = new URL(nextAuthUrl);
+  let path = url.pathname.replace(/\/$/, "");
+  if (path.endsWith("/api/auth")) {
+    path = path.slice(0, -"/api/auth".length);
+  }
+  return `${url.origin}${path}`;
+}
+
 function portalHome(nextAuthUrl: string): string {
-  return `${nextAuthUrl.replace(/\/$/, "")}/dashboard`;
+  return `${portalBase(nextAuthUrl)}/dashboard`;
 }
 
 function isSafeRelative(value: string): boolean {
@@ -21,7 +31,8 @@ function isAppPath(pathname: string): boolean {
 
 /**
  * Same-origin return target for the login page.
- * Editor paths stay on the site origin. Portal paths stay under NEXTAUTH_URL.
+ * Editor paths stay on the site origin. Portal paths stay under the portal base.
+ * NEXTAUTH_URL ends in /api/auth, so that suffix is removed before an in-app URL is built.
  * Anything else becomes the dashboard.
  */
 export function resolveCallbackUrl(raw: string | null | undefined, nextAuthUrl: string): string {
@@ -61,7 +72,7 @@ export function resolveCallbackUrl(raw: string | null | undefined, nextAuthUrl: 
   }
 
   if (isAppPath(pathname)) {
-    return `${nextAuthUrl.replace(/\/$/, "")}${pathname}${suffix}`;
+    return `${portalBase(nextAuthUrl)}${pathname}${suffix}`;
   }
 
   return `${origin}${pathname}${suffix}`;
