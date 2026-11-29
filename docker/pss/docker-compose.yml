@@ -1,5 +1,5 @@
-# BytePaper editor. Bound to localhost only: it has no login of its own, so it must
-# only be reached through the PSS nginx, which requires a pss.edu.mh Google sign-in.
+# BytePaper editor. It has no login of its own, so only the PSS nginx may reach it.
+# BIND_IP and NGINX_IP are read from docker/pss/.env, beside this file.
 #   docker compose -f docker/pss/docker-compose.yml up -d --build
 services:
   pss-pdf:
@@ -10,7 +10,7 @@ services:
     container_name: pss-pdf
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8090:8080"
+      - "${BIND_IP:-127.0.0.1}:8090:8080"
     volumes:
       - ./data/configs:/configs
       - ./data/logs:/logs
@@ -26,6 +26,8 @@ services:
       SYSTEM_ENABLESCARF: "false"
       # The mounted settings.yml wins over this. Keep both false.
       SYSTEM_ENABLEFEEDBACK: "false"
+      # Tomcat trusts only this proxy for X-Forwarded-For. Production sets the nginx VM. Empty trusts nobody, not loopback.
+      SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES: "${NGINX_IP:-}"
       # Hidden from staff; add tool ids here to trim the menu further, e.g. "compare,booklet-imposition".
       ENDPOINTS_GROUPSTOREMOVE: "DeveloperTools,DeveloperDocs"
       ENDPOINTS_TOREMOVE: ""

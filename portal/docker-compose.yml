@@ -6,8 +6,9 @@ services:
     container_name: pss-pdf-portal
     restart: unless-stopped
     stop_grace_period: 10s
+    # BIND_IP is read from portal/.env, beside this file. Unset keeps 127.0.0.1.
     ports:
-      - "127.0.0.1:3002:3000"
+      - "${BIND_IP:-127.0.0.1}:3002:3000"
     env_file:
       - .env
     environment:

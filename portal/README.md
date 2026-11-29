@@ -69,29 +69,27 @@ That pulls `origin/pss/main` and runs `docker compose -f portal/docker-compose.y
 
 | Service | Container | Host port |
 |---|---|---|
-| portal | `pss-pdf-portal` | `127.0.0.1:3002` |
+| portal | `pss-pdf-portal` | `${BIND_IP:-127.0.0.1}:3002` |
 | portal-db | `pss-pdf-portal-db` | none |
 
 These names and ports are not shared with Sign-Dock (3001 / 5434) or the PDF editor (8090). The container clock is `Pacific/Majuro`.
 
 ## nginx
 
-Install `portal/deploy/nginx-pdf.pss.edu.mh.conf` on the same host as Docker. Certificate paths in that file are placeholders.
+Install `portal/deploy/nginx-pdf.pss.edu.mh.conf` on the nginx VM. Certificates are `/etc/letsencrypt/live/pdf.pss.edu.mh/`. The BytePaper host is `192.168.84.86`.
 
-- `/portal/` proxies to `127.0.0.1:3002`
-- `/` proxies to the editor on `127.0.0.1:8090` after `auth_request /_pss_gate`
+- `/portal/` proxies to `192.168.84.86:3002`
+- `/` proxies to the editor on `192.168.84.86:8090` after `auth_request /_pss_gate`
 - A 401 from the gate redirects to `/portal/login?callbackUrl=$request_uri`
 - Each proxy sends `X-Real-IP`, `X-Forwarded-For`, and `X-Forwarded-Proto`
 
-The editor and portal bind to localhost, so they are not reachable except through nginx.
+`portal/deploy/nginx-http-bytepaper.conf` is installed as `/etc/nginx/conf.d/nginx-http-bytepaper.conf`. It defines `map`, `log_format pss_pdf`, and `limit_req_zone pss_login` (10 requests per minute) once in the http context. The site file applies that zone only to `POST /portal/api/auth/callback/credentials`. Session and CSRF polling are not limited. Production publishes the portal on `BIND_IP` from `portal/.env` (`192.168.84.86`). Unset, the port stays on `127.0.0.1`.
 
-Check the file when nginx is installed:
+Check the file on the nginx VM:
 
 ```bash
 nginx -t
 ```
-
-Include the file from the `http` block. The `map` at the top of the file has to live in `http`, not inside `server`.
 
 ## Backup and restore
 

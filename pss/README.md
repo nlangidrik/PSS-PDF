@@ -40,8 +40,8 @@ them by keeping the files deleted. Any other conflict stops the script for a man
 docker compose -f docker/pss/docker-compose.yml up -d --build
 ```
 
-The container listens on `127.0.0.1:8090` only. It has no login of its own, so expose it
-solely through nginx behind the PSS Google sign-in (`pss.edu.mh` accounts).
+The container listens on `${BIND_IP:-127.0.0.1}:8090`. Leave `BIND_IP` unset locally. Production sets it in `docker/pss/.env`. It has no login of its own, so expose it
+solely through the nginx VM behind the PSS Google sign-in (`pss.edu.mh` accounts).
 
 ## Production deploy checklist
 
