@@ -43,6 +43,22 @@ docker compose -f docker/pss/docker-compose.yml up -d --build
 The container listens on `127.0.0.1:8090` only. It has no login of its own, so expose it
 solely through nginx behind the PSS Google sign-in (`pss.edu.mh` accounts).
 
+## Production deploy checklist
+
+The editor reads `docker/pss/data/configs/settings.yml`. That file is not committed, and it
+overrides compose environment variables. On each machine, including one that already has a
+mounted file, set:
+
+- `system.enableFeedback`: `false`
+- `ui.languages`: `["en-US"]`
+- `system.defaultLocale`: `en-US`
+
+`SYSTEM_ENABLEFEEDBACK` and `SYSTEM_DEFAULTLOCALE` in `docker/pss/docker-compose.yml` do not
+apply while the mounted file still has the old values. A new install copies
+`app/core/src/main/resources/settings.yml.template`, which already has these three. Recreating
+the container re-reads the mounted file. Restarting it does not replace that file with the
+compose environment.
+
 ## Branding
 
 - Accent colours: `--p-pss-*` in `frontend/src/editor/core/theme/primitives.css`, mapped in
