@@ -27,7 +27,7 @@
 
 ## Auth and RBAC
 - Google sign-in creates a `USER` on first success. `hd` and the email suffix come from `ALLOWED_GOOGLE_DOMAIN`. Missing domain, unverified email, inactive, or soft-deleted users are rejected.
-- Credentials sign-in is the seeded admin at `/admin`. `mustChangePassword` sends them to `/dashboard/profile/password`.
+- Credentials sign-in exists only when `ENABLE_PASSWORD_LOGIN=true`. Otherwise the provider is not registered and `authorizeCredentials` returns null before it reads the database. `mustChangePassword` sends a password user to `/dashboard/profile/password`.
 - JWT sessions last 7 days. `trigger: "update"` reloads role, name, and `mustChangePassword` from the database. The OAuth subject is not the portal user id; the token stores the Prisma id looked up by email.
 - Roles are `USER` and `ADMIN`. `admin@pss.edu.mh` cannot be re-roled, deactivated, or deleted.
 - Client `fetch` calls go through `withBasePath`. `next/link` does not need it. The editor link is a plain `<a href="/">`.
@@ -38,7 +38,7 @@
 - A user who is missing, inactive, soft-deleted, or outside the domain is 401 even when the JWT is still valid.
 
 ## Docker and ports
-- `pss-pdf-portal` publishes `3002:3000`. `pss-pdf-portal-db` publishes `5435:5432`. Volume `pss_pdf_portal_pg`. Network `pss-pdf-portal-network`.
+- `pss-pdf-portal` publishes `127.0.0.1:3002:3000`. `pss-pdf-portal-db` has no host port. `dev.sh` adds `127.0.0.1:5435` from `docker-compose.dev.yml`. Volume `pss_pdf_portal_pg`. Network `pss-pdf-portal-network`.
 - Timezone `Pacific/Majuro`. Entrypoint runs `prisma migrate deploy`, then `npm start`.
 - `DATABASE_URL` inside Compose uses host `portal-db`. `.env.local` uses `localhost:5435`.
 - Do not reuse Sign-Dock `3001`/`5434` or the editor's `8090`.

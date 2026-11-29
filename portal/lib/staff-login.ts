@@ -1,8 +1,11 @@
-/** Password form stands in for Google while the OAuth client is unset. */
+/** Staff password sign-in. Off unless ENABLE_PASSWORD_LOGIN is exactly "true". */
+export function passwordLoginEnabled(): boolean {
+  return process.env.ENABLE_PASSWORD_LOGIN?.trim().toLowerCase() === "true";
+}
+
+/** Password form on the landing and login pages. Same switch as the credentials provider. */
 export function staffPasswordLoginEnabled(): boolean {
-  const id = process.env.GOOGLE_CLIENT_ID?.trim();
-  const secret = process.env.GOOGLE_CLIENT_SECRET?.trim();
-  return !id || !secret;
+  return passwordLoginEnabled();
 }
 
 /** Editor the staff member should land on. `/` when nginx serves it at the site root. */
