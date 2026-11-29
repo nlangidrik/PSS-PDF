@@ -1,6 +1,15 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
+import { isAdminSection } from "@/lib/admin-path";
+
+function editorRedirect(req: NextRequest) {
+  const configured = process.env.EDITOR_PUBLIC_URL?.trim();
+  if (configured && /^https?:\/\//i.test(configured)) {
+    return NextResponse.redirect(configured);
+  }
+  return NextResponse.redirect(new URL("/", req.nextUrl.origin));
+}
 
 export default async function proxy(req: NextRequest) {
   const token = await getToken({
@@ -29,6 +38,10 @@ export default async function proxy(req: NextRequest) {
     login.pathname = "/login";
     login.search = `?callbackUrl=${encodeURIComponent(callback)}`;
     return NextResponse.redirect(login);
+  }
+
+  if (isAdminSection(pathname) && token.role !== "ADMIN") {
+    return editorRedirect(req);
   }
 
   return NextResponse.next();

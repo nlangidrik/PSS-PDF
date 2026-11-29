@@ -6,18 +6,13 @@ import { useSession } from "next-auth/react";
 import { usePathname, useRouter } from "next/navigation";
 import { Sidebar, type NavGroup } from "@/components/sidebar";
 
-const userNav: NavGroup[] = [
-  {
-    label: "",
-    items: [{ title: "Dashboard", href: "/dashboard" }],
-  },
-];
+const userNav: NavGroup[] = [];
 
 const adminNav: NavGroup[] = [
   {
     label: "Admin",
     items: [
-      { title: "Dashboard", href: "/dashboard" },
+      { title: "Dashboard", href: "/dashboard/admin" },
       { title: "Users", href: "/dashboard/admin/users" },
       { title: "Activity", href: "/dashboard/admin/audit-logs" },
       { title: "Settings", href: "/dashboard/admin/settings" },

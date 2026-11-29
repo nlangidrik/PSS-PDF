@@ -16,8 +16,19 @@ function portalBase(nextAuthUrl: string): string {
   return `${url.origin}${path}`;
 }
 
-function portalHome(nextAuthUrl: string): string {
-  return `${portalBase(nextAuthUrl)}/dashboard`;
+function editorHome(nextAuthUrl: string): string {
+  return `${nextAuthOrigin(nextAuthUrl)}/`;
+}
+
+/** Login and logout stay on the portal. Every other portal page is not a sign-in target. */
+function isPortalAppReturn(pathname: string): boolean {
+  const bare =
+    pathname === "/portal" ? "/" : pathname.startsWith("/portal/") ? pathname.slice("/portal".length) : pathname;
+  if (bare === "/login" || bare.startsWith("/login/") || bare === "/logout" || bare.startsWith("/logout/")) {
+    return false;
+  }
+  if (pathname === "/portal" || pathname.startsWith("/portal/")) return true;
+  return APP_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
 }
 
 function isSafeRelative(value: string): boolean {
@@ -30,13 +41,13 @@ function isAppPath(pathname: string): boolean {
 }
 
 /**
- * Same-origin return target for the login page.
- * Editor paths stay on the site origin. Portal paths stay under the portal base.
+ * Same-origin return target after sign-in.
+ * Editor paths stay on the site origin. Login and logout stay under the portal base.
+ * Any other portal page, and anything off-origin, becomes the editor at `/`.
  * NEXTAUTH_URL ends in /api/auth, so that suffix is removed before an in-app URL is built.
- * Anything else becomes the dashboard.
  */
 export function resolveCallbackUrl(raw: string | null | undefined, nextAuthUrl: string): string {
-  const fallback = portalHome(nextAuthUrl);
+  const fallback = editorHome(nextAuthUrl);
   const origin = nextAuthOrigin(nextAuthUrl);
   if (!raw?.trim()) return fallback;
 
@@ -66,6 +77,8 @@ export function resolveCallbackUrl(raw: string | null | undefined, nextAuthUrl: 
   }
 
   if (!pathname.startsWith("/")) return fallback;
+
+  if (isPortalAppReturn(pathname)) return fallback;
 
   if (pathname === "/portal" || pathname.startsWith("/portal/")) {
     return `${origin}${pathname}${suffix}`;

@@ -1,21 +1,9 @@
-"use client";
-
 import type { ReactNode } from "react";
-import { useEffect } from "react";
-import { useSession } from "next-auth/react";
-import { useRouter } from "next/navigation";
+import { requireAdmin } from "@/lib/auth-helpers";
+import { redirectToEditor } from "@/lib/editor-redirect";
+import AdminGuard from "./admin-guard";
 
-export default function AdminSectionLayout({ children }: { children: ReactNode }) {
-  const { data: session, status } = useSession();
-  const router = useRouter();
-  const role = session?.user?.role;
-
-  useEffect(() => {
-    if (status === "authenticated" && role !== "ADMIN") {
-      router.replace("/dashboard");
-    }
-  }, [status, role, router]);
-
-  if (status !== "authenticated" || role !== "ADMIN") return null;
-  return <>{children}</>;
+export default async function AdminSectionLayout({ children }: { children: ReactNode }) {
+  if (!(await requireAdmin())) await redirectToEditor();
+  return <AdminGuard>{children}</AdminGuard>;
 }
