@@ -8,9 +8,11 @@ import { APP_NAME, APP_TAGLINE } from "@/lib/brand";
 export default function LoginClient({
   callbackUrl,
   errorMessage = null,
+  signedOutMessage = null,
 }: {
   callbackUrl: string;
   errorMessage?: string | null;
+  signedOutMessage?: string | null;
 }) {
   const particlesRef = useRef<HTMLDivElement>(null);
 
@@ -200,6 +202,15 @@ export default function LoginClient({
           margin: 8px 0 36px;
           text-align: center;
           animation: fadeUp 0.6s 0.18s ease both;
+        }
+
+        .login-notice {
+          margin-top: 16px;
+          max-width: 360px;
+          color: rgba(255,255,255,0.72);
+          font-size: 13px;
+          line-height: 1.45;
+          text-align: center;
         }
 
         .login-error {
@@ -396,6 +407,7 @@ export default function LoginClient({
             </svg>
             Sign in with Google
           </button>
+          {signedOutMessage ? <p className="login-notice">{signedOutMessage}</p> : null}
           {errorMessage ? <p className="login-error">{errorMessage}</p> : null}
         </div>
       </div>
