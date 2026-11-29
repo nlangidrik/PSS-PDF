@@ -152,7 +152,7 @@ export const authOptions: NextAuthOptions = {
   callbacks: {
     async redirect({ url }) {
       const nextAuthUrl = process.env.NEXTAUTH_URL;
-      if (!nextAuthUrl) return "/dashboard";
+      if (!nextAuthUrl) return "/";
       return resolveCallbackUrl(url, nextAuthUrl);
     },
     async signIn({ account, profile, credentials }) {

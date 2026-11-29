@@ -6,7 +6,7 @@ import { PssLogo } from "@/components/pss-logo";
 import { APP_NAME, APP_TAGLINE, ORG_NAME } from "@/lib/brand";
 
 export default function LandingClient({
-  afterLoginUrl = "/dashboard",
+  afterLoginUrl = "/",
 }: {
   afterLoginUrl?: string;
 }) {
@@ -393,7 +393,7 @@ export default function LandingClient({
             className="login-btn"
             onClick={() =>
               signIn("google", {
-                callbackUrl: afterLoginUrl.startsWith("/") ? afterLoginUrl : "/dashboard",
+                callbackUrl: afterLoginUrl.startsWith("/") ? afterLoginUrl : "/",
               })
             }
           >

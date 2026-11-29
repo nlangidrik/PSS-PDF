@@ -16,7 +16,7 @@ export default function PasswordForm() {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { update } = useSession();
+  const { data: session, update } = useSession();
   const forcePasswordChange = searchParams.get("forcePasswordChange") === "1";
 
   const onSubmit = async (event: FormEvent) => {
@@ -39,8 +39,14 @@ export default function PasswordForm() {
         return;
       }
       await update();
-      router.push("/dashboard");
-      router.refresh();
+      if (session?.user?.role === "ADMIN") {
+        router.push("/dashboard/admin");
+        router.refresh();
+        return;
+      }
+      // router.push stays inside basePath, and the editor is the site root.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- leaves /portal
+      window.location.assign(`${window.location.origin}/`);
     } finally {
       setLoading(false);
     }

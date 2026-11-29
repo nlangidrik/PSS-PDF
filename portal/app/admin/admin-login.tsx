@@ -52,7 +52,7 @@ export default function AdminLoginPage({ passwordLogin = false }: { passwordLogi
         email,
         password,
         redirect: false,
-        callbackUrl: searchParams.get("callbackUrl") || "/dashboard/admin"
+        callbackUrl: searchParams.get("callbackUrl") || "/"
       })
 
       if (result?.error) {
@@ -60,7 +60,7 @@ export default function AdminLoginPage({ passwordLogin = false }: { passwordLogi
         return
       }
 
-      window.location.assign(result?.url || "/dashboard/admin")
+      window.location.assign(result?.url || "/")
     } catch (error) {
       setError("An error occurred. Please try again.")
     } finally {
