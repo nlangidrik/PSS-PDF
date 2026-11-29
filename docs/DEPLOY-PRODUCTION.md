@@ -139,10 +139,10 @@ nano docker/pss/.env
 
 ```bash
 BIND_IP=192.168.84.86
-NGINX_IP=192\.168\.84\.10
+NGINX_IP=192\.168\.84\.53
 ```
 
-Replace `192\.168\.84\.10` with the nginx VM. Then check both files:
+`192\.168\.84\.53` is the nginx VM, with the dots escaped for Tomcat. Then check both files:
 
 ```bash
 grep '^BIND_IP=' /opt/bytepaper/portal/.env /opt/bytepaper/docker/pss/.env
@@ -191,10 +191,10 @@ docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
 
 Expect `pss-pdf` and `pss-pdf-portal` healthy, and `pss-pdf-portal-db` healthy. The editor port is `192.168.84.86:8090->8080`. The portal port is `192.168.84.86:3002->3000`. Neither line contains `0.0.0.0`. The database line has no host port.
 
-`DOCKER-USER` is created when Docker starts. Only `NGINX_IP` may open 8090 and 3002. Replace the address before running this. `$ext_if` is the interface with the default route.
+`DOCKER-USER` is created when Docker starts. Only `192.168.84.53` may open 8090 and 3002. `$ext_if` is the interface with the default route. The address here is literal: do not escape the dots.
 
 ```bash
-NGINX_IP=<nginx-vm-ip>
+NGINX_IP=192.168.84.53
 ext_if=$(ip -o route show default | awk '{print $5; exit}')
 sudo iptables -C DOCKER-USER -i "$ext_if" -p tcp -s "$NGINX_IP" -m conntrack --ctorigdstport 8090 -j ACCEPT 2>/dev/null || sudo iptables -I DOCKER-USER -i "$ext_if" -p tcp -s "$NGINX_IP" -m conntrack --ctorigdstport 8090 -j ACCEPT
 sudo iptables -C DOCKER-USER -i "$ext_if" -p tcp -s "$NGINX_IP" -m conntrack --ctorigdstport 3002 -j ACCEPT 2>/dev/null || sudo iptables -I DOCKER-USER -i "$ext_if" -p tcp -s "$NGINX_IP" -m conntrack --ctorigdstport 3002 -j ACCEPT
@@ -224,10 +224,10 @@ Tomcat's trusted proxy is `NGINX_IP` from `docker/pss/.env` (`SERVER_TOMCAT_REMO
 
 ## 7. nginx and TLS
 
-These commands run on the nginx VM, not on `bytepaper`. Copy the site file across first:
+These commands run on the nginx VM (`192.168.84.53`), not on `bytepaper`. Copy both nginx files across first:
 
 ```bash
-scp /opt/bytepaper/portal/deploy/nginx-pdf.pss.edu.mh.conf <cloud-init-user>@<NGINX_IP>:/tmp/pdf.pss.edu.mh.conf
+scp /opt/bytepaper/portal/deploy/nginx-http-bytepaper.conf /opt/bytepaper/portal/deploy/nginx-pdf.pss.edu.mh.conf <cloud-init-user>@192.168.84.53:/tmp/
 ```
 
 On the nginx VM, install nginx and certbot if they are not already there:
@@ -235,31 +235,32 @@ On the nginx VM, install nginx and certbot if they are not already there:
 ```bash
 sudo apt update
 sudo apt install -y nginx certbot python3-certbot-nginx
+sudo mkdir -p /var/www/html
 ```
 
-The site file proxies to `192.168.84.86:3002` and `192.168.84.86:8090` and sends `X-Real-IP`, `X-Forwarded-For`, and `X-Forwarded-Proto`. `map $http_upgrade $connection_upgrade`, `log_format pss_pdf`, and `limit_req_zone` must already be defined once in the nginx `http` context. The site file does not define them. Its certificate paths are:
+`portal/deploy/nginx-http-bytepaper.conf` holds the http-context directives: `map $http_upgrade $connection_upgrade`, `log_format pss_pdf`, and `limit_req_zone` named `pss_login`. Install it where Debian includes `conf.d` from the http block:
+
+```bash
+sudo cp /tmp/nginx-http-bytepaper.conf /etc/nginx/conf.d/nginx-http-bytepaper.conf
+```
+
+The site file proxies to `192.168.84.86:3002` and `192.168.84.86:8090` and sends `X-Real-IP`, `X-Forwarded-For`, and `X-Forwarded-Proto`. It listens on `443 ssl http2`, serves `/.well-known/acme-challenge/` from `/var/www/html` on port 80, and reads the certificate from:
 
 ```text
-/etc/ssl/certs/pdf.pss.edu.mh.crt
-/etc/ssl/private/pdf.pss.edu.mh.key
+/etc/letsencrypt/live/pdf.pss.edu.mh/fullchain.pem
+/etc/letsencrypt/live/pdf.pss.edu.mh/privkey.pem
 ```
 
-If PSS already issued the certificate, copy those two files into place (the key stays on the VM, mode `640`, group `ssl-cert` or `root`):
+`/portal/api/auth/` uses the `pss_login` rate limit. Do not put `map`, `log_format`, or `limit_req_zone` in the site file.
+
+DNS for `pdf.pss.edu.mh` must point at this nginx VM, and port 80 must be open here, before the first certificate request. nginx cannot load the site file until those certificate files exist, so issue the certificate with a temporary port-80 server, then install the site file:
 
 ```bash
-sudo install -m 644 -o root -g root /path/to/pdf.pss.edu.mh.crt /etc/ssl/certs/pdf.pss.edu.mh.crt
-sudo install -m 640 -o root -g ssl-cert /path/to/pdf.pss.edu.mh.key /etc/ssl/private/pdf.pss.edu.mh.key
-```
-
-If there is no certificate yet, obtain one with certbot on the nginx VM before the SSL server block is enabled. DNS for `pdf.pss.edu.mh` must point at the nginx VM, and port 80 must be open there.
-
-```bash
-sudo mkdir -p /var/www/html
 sudo tee /etc/nginx/sites-available/pdf.pss.edu.mh.bootstrap >/dev/null <<'EOF'
 server {
     listen 80;
     server_name pdf.pss.edu.mh;
-    location /.well-known/acme-challenge/ { root /var/www/html; }
+    location ^~ /.well-known/acme-challenge/ { root /var/www/html; }
     location / { return 200 'ok'; add_header Content-Type text/plain; }
 }
 EOF
@@ -268,14 +269,12 @@ sudo rm -f /etc/nginx/sites-enabled/default
 sudo nginx -t
 sudo systemctl reload nginx
 sudo certbot certonly --webroot -w /var/www/html -d pdf.pss.edu.mh --agree-tos -m <mailbox@pss.edu.mh> --no-eff-email
-sudo ln -sfn /etc/letsencrypt/live/pdf.pss.edu.mh/fullchain.pem /etc/ssl/certs/pdf.pss.edu.mh.crt
-sudo ln -sfn /etc/letsencrypt/live/pdf.pss.edu.mh/privkey.pem /etc/ssl/private/pdf.pss.edu.mh.key
 ```
 
-Replace `<mailbox@pss.edu.mh>` with a real PSS mailbox before running certbot. Then install the real site, which replaces the bootstrap file:
+Replace `<mailbox@pss.edu.mh>` with a real PSS mailbox before running certbot. If the certificate is already in `/etc/letsencrypt/live/pdf.pss.edu.mh/`, skip certbot. Then install the real site, which replaces the bootstrap file and keeps the ACME path for renewal:
 
 ```bash
-sudo cp /tmp/pdf.pss.edu.mh.conf /etc/nginx/sites-available/pdf.pss.edu.mh.conf
+sudo cp /tmp/nginx-pdf.pss.edu.mh.conf /etc/nginx/sites-available/pdf.pss.edu.mh.conf
 sudo ln -sfn /etc/nginx/sites-available/pdf.pss.edu.mh.conf /etc/nginx/sites-enabled/pdf.pss.edu.mh.conf
 sudo rm -f /etc/nginx/sites-enabled/default /etc/nginx/sites-enabled/pdf.pss.edu.mh.bootstrap
 sudo nginx -t

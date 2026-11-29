@@ -76,14 +76,14 @@ These names and ports are not shared with Sign-Dock (3001 / 5434) or the PDF edi
 
 ## nginx
 
-Install `portal/deploy/nginx-pdf.pss.edu.mh.conf` on the nginx VM. Certificate paths in that file are placeholders. The BytePaper host is `192.168.84.86`.
+Install `portal/deploy/nginx-pdf.pss.edu.mh.conf` on the nginx VM. Certificates are `/etc/letsencrypt/live/pdf.pss.edu.mh/`. The BytePaper host is `192.168.84.86`.
 
 - `/portal/` proxies to `192.168.84.86:3002`
 - `/` proxies to the editor on `192.168.84.86:8090` after `auth_request /_pss_gate`
 - A 401 from the gate redirects to `/portal/login?callbackUrl=$request_uri`
 - Each proxy sends `X-Real-IP`, `X-Forwarded-For`, and `X-Forwarded-Proto`
 
-`map`, `log_format`, and `limit_req_zone` stay in the nginx `http` context. This file does not define them. Production publishes the portal on `BIND_IP` from `portal/.env` (`192.168.84.86`). Unset, the port stays on `127.0.0.1`.
+`portal/deploy/nginx-http-bytepaper.conf` is installed as `/etc/nginx/conf.d/nginx-http-bytepaper.conf`. It defines `map`, `log_format pss_pdf`, and `limit_req_zone pss_login` once in the http context. The site file does not define them. Production publishes the portal on `BIND_IP` from `portal/.env` (`192.168.84.86`). Unset, the port stays on `127.0.0.1`.
 
 Check the file on the nginx VM:
 
