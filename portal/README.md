@@ -17,6 +17,7 @@ Copy `.env.example` to `.env` for Docker and to `.env.local` for `dev.sh`. Never
 | `EMAIL_ENCRYPTION_KEY` | Exactly 32 characters. Encrypts the SMTP password |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth. Both must be set or Google sign-in is off |
 | `ALLOWED_GOOGLE_DOMAIN` | `pss.edu.mh`. Empty rejects every Google sign-in |
+| `ENABLE_PASSWORD_LOGIN` | `true` registers the credentials provider and shows the password form. Anything else rejects password logins |
 | `ADMIN_SEED_PASSWORD` | Initial password for `admin@pss.edu.mh`. The seed exits if this is unset |
 
 `.env.local` example database URL:
@@ -46,7 +47,7 @@ cp .env.example .env.local
 bash dev.sh
 ```
 
-`dev.sh` starts `portal-db` on port 5435, applies migrations, and runs Next on port 3002.
+`dev.sh` starts `portal-db` with `docker-compose.dev.yml`, which publishes `127.0.0.1:5435`. The production compose file does not. It then applies migrations and runs Next on port 3002.
 
 Seed the admin after the database is up:
 
@@ -68,20 +69,21 @@ That pulls `origin/pss/main` and runs `docker compose -f portal/docker-compose.y
 
 | Service | Container | Host port |
 |---|---|---|
-| portal | `pss-pdf-portal` | 3002 |
-| portal-db | `pss-pdf-portal-db` | 5435 |
+| portal | `pss-pdf-portal` | `127.0.0.1:3002` |
+| portal-db | `pss-pdf-portal-db` | none |
 
 These names and ports are not shared with Sign-Dock (3001 / 5434) or the PDF editor (8090). The container clock is `Pacific/Majuro`.
 
 ## nginx
 
-Install `portal/deploy/nginx-pdf.pss.edu.mh.conf` on the nginx host. Certificate paths in that file are placeholders.
+Install `portal/deploy/nginx-pdf.pss.edu.mh.conf` on the same host as Docker. Certificate paths in that file are placeholders.
 
-- `/portal/` proxies to `192.168.84.23:3002`
-- `/` proxies to the editor on `192.168.84.23:8090` after `auth_request /_pss_gate`
+- `/portal/` proxies to `127.0.0.1:3002`
+- `/` proxies to the editor on `127.0.0.1:8090` after `auth_request /_pss_gate`
 - A 401 from the gate redirects to `/portal/login?callbackUrl=$request_uri`
+- Each proxy sends `X-Real-IP`, `X-Forwarded-For`, and `X-Forwarded-Proto`
 
-Firewall VM ports 8090 and 3002 so only the nginx host can open them.
+The editor and portal bind to localhost, so they are not reachable except through nginx.
 
 Check the file when nginx is installed:
 
@@ -93,21 +95,21 @@ Include the file from the `http` block. The `map` at the top of the file has to 
 
 ## Backup and restore
 
-The portal database is `pss_pdf_portal` on host port 5435. There is no backup button in the app.
+The portal database is `pss_pdf_portal` inside `pss-pdf-portal-db`. Postgres has no host port. There is no backup button in the app.
 
 Backup:
 
 ```bash
-pg_dump -h localhost -p 5435 -U postgres -d pss_pdf_portal -Fc -f pss_pdf_portal.dump
+docker exec pss-pdf-portal-db pg_dump -U postgres -d pss_pdf_portal -Fc > pss_pdf_portal.dump
 ```
 
-Restore into an empty database:
+Restore into an existing database:
 
 ```bash
-pg_restore -h localhost -p 5435 -U postgres -d pss_pdf_portal --clean --if-exists pss_pdf_portal.dump
+docker exec -i pss-pdf-portal-db pg_restore -U postgres -d pss_pdf_portal --clean --if-exists < pss_pdf_portal.dump
 ```
 
-Inside Docker, run `pg_dump` with host `portal-db` and port 5432. Keep dumps outside the git tree.
+Keep dumps outside the git tree.
 
 ## How the editor is gated
 

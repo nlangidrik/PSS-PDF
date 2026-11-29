@@ -7,7 +7,7 @@ services:
     restart: unless-stopped
     stop_grace_period: 10s
     ports:
-      - "3002:3000"
+      - "127.0.0.1:3002:3000"
     env_file:
       - .env
     environment:
@@ -36,8 +36,6 @@ services:
     container_name: pss-pdf-portal-db
     restart: unless-stopped
     stop_grace_period: 10s
-    ports:
-      - "5435:5432"
     environment:
       - POSTGRES_USER=${POSTGRES_USER:-postgres}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}

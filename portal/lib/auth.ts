@@ -8,6 +8,7 @@ import { BASE_PATH } from "@/lib/base-path";
 import { resolveCallbackUrl } from "@/lib/callback-url";
 import { currentRequest } from "@/lib/request-context";
 import { getClientIp, writeAuditEvent } from "@/lib/server/audit";
+import { passwordLoginEnabled } from "@/lib/staff-login";
 
 type GoogleProfile = Profile & {
   email?: string;
@@ -77,43 +78,51 @@ if (googleId && googleSecret && domain) {
   );
 }
 
-providers.push(
-  CredentialsProvider({
-    name: "Credentials",
-    credentials: {
-      email: { label: "Email", type: "email" },
-      password: { label: "Password", type: "password" },
-    },
-    async authorize(credentials) {
-      const email = credentials?.email?.toString().trim().toLowerCase();
-      const password = credentials?.password?.toString();
-      if (!email || !password) return null;
+export async function authorizeCredentials(
+  credentials: Record<string, unknown> | undefined,
+): Promise<SessionUser | null> {
+  if (!passwordLoginEnabled()) return null;
 
-      const user = await prisma.user.findUnique({ where: { email } });
-      if (!user?.password) return null;
-      if (!user.isActive || user.deletedAt) {
-        await recordAuth({
-          eventType: "SIGN_IN_DENIED",
-          email,
-          name: user.name,
-          reason: user.deletedAt ? "deleted" : "inactive",
-        });
-        return null;
-      }
+  const email = credentials?.email?.toString().trim().toLowerCase();
+  const password = credentials?.password?.toString();
+  if (!email || !password) return null;
 
-      const matches = await bcrypt.compare(password, user.password);
-      if (!matches) return null;
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user?.password) return null;
+  if (!user.isActive || user.deletedAt) {
+    await recordAuth({
+      eventType: "SIGN_IN_DENIED",
+      email,
+      name: user.name,
+      reason: user.deletedAt ? "deleted" : "inactive",
+    });
+    return null;
+  }
 
-      return {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        role: user.role,
-        mustChangePassword: user.mustChangePassword,
-      };
-    },
-  }),
-);
+  const matches = await bcrypt.compare(password, user.password);
+  if (!matches) return null;
+
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    mustChangePassword: user.mustChangePassword,
+  };
+}
+
+if (passwordLoginEnabled()) {
+  providers.push(
+    CredentialsProvider({
+      name: "Credentials",
+      credentials: {
+        email: { label: "Email", type: "email" },
+        password: { label: "Password", type: "password" },
+      },
+      authorize: authorizeCredentials,
+    }),
+  );
+}
 
 export const authOptions: NextAuthOptions = {
   providers,
@@ -185,6 +194,7 @@ export const authOptions: NextAuthOptions = {
       }
 
       if (credentials) {
+        if (!passwordLoginEnabled()) return false;
         const email = credentials.email?.toString().trim().toLowerCase();
         if (!email) return false;
         const user = await prisma.user.findUnique({ where: { email } });

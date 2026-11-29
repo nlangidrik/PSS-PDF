@@ -1,0 +1,5 @@
+# Published only by dev.sh. The production compose file does not load this.
+services:
+  portal-db:
+    ports:
+      - "127.0.0.1:5435:5432"
