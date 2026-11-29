@@ -3,7 +3,7 @@ export function passwordLoginEnabled(): boolean {
   return process.env.ENABLE_PASSWORD_LOGIN?.trim().toLowerCase() === "true";
 }
 
-/** Password form on the landing and login pages. Same switch as the credentials provider. */
+/** Password form on /admin. Same switch as the credentials provider. */
 export function staffPasswordLoginEnabled(): boolean {
   return passwordLoginEnabled();
 }

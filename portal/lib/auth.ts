@@ -31,6 +31,19 @@ function onDomain(email: string, domain: string): boolean {
   return email.toLowerCase().endsWith(`@${domain}`);
 }
 
+function bootstrapAdminEmails(): Set<string> {
+  return new Set(
+    (process.env.BOOTSTRAP_ADMIN_EMAILS ?? "")
+      .split(",")
+      .map((email) => email.trim().toLowerCase())
+      .filter((email) => email.length > 0),
+  );
+}
+
+function isBootstrapAdmin(email: string): boolean {
+  return bootstrapAdminEmails().has(email.toLowerCase());
+}
+
 async function recordAuth(params: {
   eventType: "SIGN_IN" | "SIGN_IN_DENIED" | "ADMIN_LOGIN";
   email?: string | null;
@@ -64,8 +77,7 @@ if (googleId && googleSecret && domain) {
       clientSecret: googleSecret,
       authorization: {
         params: {
-          prompt: "consent",
-          access_type: "offline",
+          prompt: "select_account",
           response_type: "code",
           scope: "openid email profile",
           hd: domain,
@@ -173,15 +185,21 @@ export const authOptions: NextAuthOptions = {
             await recordAuth({ eventType: "SIGN_IN_DENIED", email, name, reason: "inactive" });
             return false;
           }
+          const bootstrapAdmin = isBootstrapAdmin(email);
           if (!existing) {
             await prisma.user.create({
               data: {
                 email,
                 name: name || email.split("@")[0],
                 image: googleProfile?.picture,
-                role: "USER",
+                role: bootstrapAdmin ? "ADMIN" : "USER",
                 mustChangePassword: false,
               },
+            });
+          } else if (bootstrapAdmin && existing.role !== "ADMIN") {
+            await prisma.user.update({
+              where: { email },
+              data: { role: "ADMIN" },
             });
           }
           await recordAuth({ eventType: "SIGN_IN", email, name });

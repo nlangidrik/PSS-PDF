@@ -2,7 +2,7 @@
 
 Sign-in front door for the PSS PDF editor. Staff use a `@pss.edu.mh` Google account. The editor itself has no login; nginx allows a request through only when `GET /portal/api/gate` returns 204.
 
-Public hostname comes from `NEXTAUTH_URL` (production: `https://pdf.pss.edu.mh/portal`).
+The public site is `https://pdf.pss.edu.mh`. `NEXTAUTH_URL` is the auth API, `https://pdf.pss.edu.mh/portal/api/auth`.
 
 ## Environment
 
@@ -10,21 +10,22 @@ Copy `.env.example` to `.env` for Docker and to `.env.local` for `dev.sh`. Never
 
 | Variable | Purpose |
 |---|---|
-| `NEXTAUTH_URL` | This app’s public origin, including `/portal`. Local: `http://localhost:3002/portal` |
+| `NEXTAUTH_URL` | NextAuth endpoint, including `/portal/api/auth`. Local: `http://localhost:3002/portal/api/auth` |
 | `NEXTAUTH_SECRET` | JWT signing secret |
 | `DATABASE_URL` | Docker: host `portal-db`, port 5432. Local: `localhost:5435` |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Database `pss_pdf_portal` |
 | `EMAIL_ENCRYPTION_KEY` | Exactly 32 characters. Encrypts the SMTP password |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth. Both must be set or Google sign-in is off |
 | `ALLOWED_GOOGLE_DOMAIN` | `pss.edu.mh`. Empty rejects every Google sign-in |
-| `ENABLE_PASSWORD_LOGIN` | `true` registers the credentials provider and shows the password form. Anything else rejects password logins |
+| `ENABLE_PASSWORD_LOGIN` | `true` registers the credentials provider and shows the `/admin` password form. Anything else rejects password logins |
+| `BOOTSTRAP_ADMIN_EMAILS` | Comma-separated Google accounts created or upgraded to `ADMIN` on sign-in |
 | `ADMIN_SEED_PASSWORD` | Initial password for `admin@pss.edu.mh`. The seed exits if this is unset |
 
 `.env.local` example database URL:
 
 ```
 DATABASE_URL="postgresql://postgres:postgres@localhost:5435/pss_pdf_portal"
-NEXTAUTH_URL="http://localhost:3002/portal"
+NEXTAUTH_URL="http://localhost:3002/portal/api/auth"
 ```
 
 ## Google OAuth

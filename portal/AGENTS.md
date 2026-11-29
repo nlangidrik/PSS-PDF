@@ -26,7 +26,7 @@
 - `GET /api/gate` is the nginx `auth_request` target. It re-reads the user from Postgres.
 
 ## Auth and RBAC
-- Google sign-in creates a `USER` on first success. `hd` and the email suffix come from `ALLOWED_GOOGLE_DOMAIN`. Missing domain, unverified email, inactive, or soft-deleted users are rejected.
+- Google sign-in creates a `USER` on first success, unless the email is listed in `BOOTSTRAP_ADMIN_EMAILS`, which creates or upgrades that account to `ADMIN`. `hd` and the email suffix come from `ALLOWED_GOOGLE_DOMAIN`. Missing domain, unverified email, inactive, or soft-deleted users are rejected.
 - Credentials sign-in exists only when `ENABLE_PASSWORD_LOGIN=true`. Otherwise the provider is not registered and `authorizeCredentials` returns null before it reads the database. `mustChangePassword` sends a password user to `/dashboard/profile/password`.
 - JWT sessions last 7 days. `trigger: "update"` reloads role, name, and `mustChangePassword` from the database. The OAuth subject is not the portal user id; the token stores the Prisma id looked up by email.
 - Roles are `USER` and `ADMIN`. `admin@pss.edu.mh` cannot be re-roled, deactivated, or deleted.
@@ -44,7 +44,7 @@
 - Do not reuse Sign-Dock `3001`/`5434` or the editor's `8090`.
 
 ## Quirks
-- `NEXTAUTH_URL` includes `/portal`. Login `callbackUrl` values of `/` and `/api/v1/...` return to the editor on the same origin. Other values go to the dashboard.
+- `NEXTAUTH_URL` is the auth API URL and includes `/portal/api/auth`. Login `callbackUrl` values of `/` and `/api/v1/...` return to the editor on the same origin. Portal paths are built from that URL with `/api/auth` removed.
 - `SystemSetting` is a `findFirst()` row. Do not upsert `id: "1"`.
 - `EMAIL_ENCRYPTION_KEY` must be exactly 32 characters or SMTP save throws.
 - `pnpm test` does not run Playwright.
