@@ -251,7 +251,7 @@ The site file proxies to `192.168.84.86:3002` and `192.168.84.86:8090` and sends
 /etc/letsencrypt/live/pdf.pss.edu.mh/privkey.pem
 ```
 
-`/portal/api/auth/` uses the `pss_login` rate limit. Do not put `map`, `log_format`, or `limit_req_zone` in the site file.
+`/portal/api/auth/callback/credentials` uses the `pss_login` zone at 10 requests per minute, burst 5, and returns 429 when exceeded. Other `/portal/api/auth/` paths, including session and CSRF polling, are proxied by `/portal/` with no rate limit. Do not put `map`, `log_format`, or `limit_req_zone` in the site file.
 
 DNS for `pdf.pss.edu.mh` must point at this nginx VM, and port 80 must be open here, before the first certificate request. nginx cannot load the site file until those certificate files exist, so issue the certificate with a temporary port-80 server, then install the site file:
 

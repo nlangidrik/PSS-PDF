@@ -83,7 +83,7 @@ Install `portal/deploy/nginx-pdf.pss.edu.mh.conf` on the nginx VM. Certificates 
 - A 401 from the gate redirects to `/portal/login?callbackUrl=$request_uri`
 - Each proxy sends `X-Real-IP`, `X-Forwarded-For`, and `X-Forwarded-Proto`
 
-`portal/deploy/nginx-http-bytepaper.conf` is installed as `/etc/nginx/conf.d/nginx-http-bytepaper.conf`. It defines `map`, `log_format pss_pdf`, and `limit_req_zone pss_login` once in the http context. The site file does not define them. Production publishes the portal on `BIND_IP` from `portal/.env` (`192.168.84.86`). Unset, the port stays on `127.0.0.1`.
+`portal/deploy/nginx-http-bytepaper.conf` is installed as `/etc/nginx/conf.d/nginx-http-bytepaper.conf`. It defines `map`, `log_format pss_pdf`, and `limit_req_zone pss_login` (10 requests per minute) once in the http context. The site file applies that zone only to `POST /portal/api/auth/callback/credentials`. Session and CSRF polling are not limited. Production publishes the portal on `BIND_IP` from `portal/.env` (`192.168.84.86`). Unset, the port stays on `127.0.0.1`.
 
 Check the file on the nginx VM:
 
