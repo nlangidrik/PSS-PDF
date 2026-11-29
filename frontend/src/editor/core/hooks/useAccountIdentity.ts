@@ -7,11 +7,17 @@ import {
 } from "@editor/hooks/useProfilePictureUrl";
 import { useAppConfig } from "@editor/contexts/AppConfigContext";
 import { accountService } from "@editor/services/accountService";
+import {
+  portalDisplayName,
+  usePortalSession,
+} from "@editor/hooks/usePortalSession";
 
 export interface AccountIdentity {
   /** Never empty — falls back to a generic "User" so a row is never blank. */
   displayName: string;
   profilePictureUrl: string | null;
+  /** Portal mailbox, when the portal session supplied the name. */
+  email: string | null;
   isAnonymous: boolean;
   /** Display values may be placeholders until the session, name and picture resolve. */
   loading: boolean;
@@ -24,9 +30,9 @@ export interface AccountIdentity {
  * so a user can't see one initial in the sidebar and a different one in
  * settings.
  *
- * Resolution order for the name: the auth layer's own displayName (each layer
- * derives it from its native user shape), then the proprietary REST endpoint,
- * then a generic last resort.
+ * Resolution order for the name: the auth layer's own displayName, then the
+ * portal session, then the proprietary REST endpoint, then a generic last
+ * resort. A failed portal session leaves that generic name in place.
  */
 export function useAccountIdentity(): AccountIdentity {
   const { t } = useTranslation();
@@ -38,6 +44,9 @@ export function useAccountIdentity(): AccountIdentity {
   } = useAuth();
   const profilePictureUrl = useProfilePictureUrl();
   const profilePictureLoading = useProfilePictureLoading();
+  const portalUser = usePortalSession();
+  const portalName = portalUser ? portalDisplayName(portalUser) : null;
+  const portalIdentity = !authDisplayName && Boolean(portalName);
   const [accountUsername, setAccountUsername] = useState<
     string | null | undefined
   >(undefined);
@@ -63,8 +72,13 @@ export function useAccountIdentity(): AccountIdentity {
 
   return {
     displayName:
-      authDisplayName ?? accountUsername ?? t("auth.displayName.user", "User"),
-    profilePictureUrl,
+      authDisplayName ??
+      portalName ??
+      accountUsername ??
+      t("auth.displayName.user", "User"),
+    profilePictureUrl:
+      profilePictureUrl ?? (portalIdentity ? (portalUser?.image ?? null) : null),
+    email: portalIdentity ? (portalUser?.email ?? null) : null,
     isAnonymous,
     loading:
       authLoading ||

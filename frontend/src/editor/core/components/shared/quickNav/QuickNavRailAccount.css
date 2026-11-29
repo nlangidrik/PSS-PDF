@@ -57,14 +57,30 @@
   padding: var(--space-1_5) var(--space-2);
 }
 
-.quick-nav-account-menu__name {
+.quick-nav-account-menu__identity {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.quick-nav-account-menu__name,
+.quick-nav-account-menu__email {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.quick-nav-account-menu__name {
   font-size: 0.875rem;
   font-weight: 600;
   color: var(--c-text);
+}
+
+.quick-nav-account-menu__email {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--c-text-muted);
 }
 
 .quick-nav-account-menu .sui-dd__item:focus-visible {

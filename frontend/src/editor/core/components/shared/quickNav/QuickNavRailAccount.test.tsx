@@ -141,6 +141,46 @@ describe("QuickNavRailAccount menu", () => {
     expect(signIn).toHaveBeenCalledOnce();
   });
 
+  it("shows the name, mailbox, and initials for a portal identity", () => {
+    render(
+      <QuickNavRailAccount
+        identity={{
+          displayName: "Noah Langidrik",
+          email: "nlangidrik@pss.edu.mh",
+          profilePictureUrl: null,
+        }}
+        onOpenSettings={vi.fn()}
+        onOpenShortcut={vi.fn()}
+        resolveMenu={() => ({ shortcuts: [] })}
+      />,
+    );
+    expect(screen.getByText("NL")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: /Noah Langidrik/ }),
+    );
+    const header = screen
+      .getByRole("menu")
+      .querySelector(".quick-nav-account-menu__header");
+    expect(header).toHaveTextContent("Noah Langidrik");
+    expect(header).toHaveTextContent("nlangidrik@pss.edu.mh");
+  });
+
+  it("uses the Google photo on the rail button when one is present", () => {
+    render(
+      <QuickNavRailAccount
+        identity={{
+          displayName: "Noah Langidrik",
+          profilePictureUrl: "https://photo.example/noah.jpg",
+        }}
+        onOpenSettings={vi.fn()}
+        onOpenShortcut={vi.fn()}
+      />,
+    );
+    expect(
+      document.querySelector(".quick-nav-rail-avatar img"),
+    ).toHaveAttribute("src", "https://photo.example/noah.jpg");
+  });
+
   it("hides sign out when there is no session to end", () => {
     const { open } = setup({ shortcuts: [] });
     open();

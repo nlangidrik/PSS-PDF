@@ -32,10 +32,12 @@ function AccountMenuHeader({
   header,
   displayName,
   profilePictureUrl,
+  email,
 }: {
   header?: QuickNavAccountHeader;
   displayName: string;
   profilePictureUrl?: string;
+  email?: string | null;
 }) {
   const { t } = useTranslation();
   if (header) {
@@ -60,7 +62,12 @@ function AccountMenuHeader({
       <span aria-hidden>
         <Avatar src={profilePictureUrl} name={displayName} size="md" />
       </span>
-      <span className="quick-nav-account-menu__name">{displayName}</span>
+      <span className="quick-nav-account-menu__identity">
+        <span className="quick-nav-account-menu__name">{displayName}</span>
+        {email ? (
+          <span className="quick-nav-account-menu__email">{email}</span>
+        ) : null}
+      </span>
     </div>
   );
 }
@@ -132,6 +139,7 @@ export function QuickNavRailAccount({
             header={menu?.header}
             displayName={displayName}
             profilePictureUrl={profilePictureUrl}
+            email={identity?.email}
           />
           <Dropdown.Divider />
           <Dropdown.Item
@@ -167,7 +175,7 @@ export function QuickNavRailAccount({
               leading={<Icon name="log-out" size={ICON_SIZE} />}
               onSelect={menu.signOut}
             >
-              {t("settings.general.logout", "Log out")}
+              {t("quickNav.accountMenu.signOut", "Sign out")}
             </Dropdown.Item>
           )}
         </Dropdown.Menu>

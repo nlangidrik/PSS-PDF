@@ -81,6 +81,10 @@ describe("quick-nav identity during view switches", () => {
     picture.url = "/ada.png";
     picture.loading = false;
     getAccountData.mockReset();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => ({}) })),
+    );
   });
 
   it("keeps the name and avatar through unmount, session loading and picture loading", () => {

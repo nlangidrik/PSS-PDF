@@ -12217,9 +12217,11 @@ reader = "Reader"
 signInToUse = "Sign in to use this"
 
 [quickNav.accountMenu]
+adminDashboard = "Admin dashboard"
 localMode = "Local mode"
 server = "Server settings"
 settings = "Settings"
+signOut = "Sign out"
 signedOut = "Not signed in"
 signIn = "Sign in"
 

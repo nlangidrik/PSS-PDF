@@ -105,6 +105,30 @@ describe("google sign-in roles", () => {
     expect(update).not.toHaveBeenCalled();
   });
 
+  it("copies the role and Google photo onto the session", async () => {
+    const { authOptions } = await loadAuth();
+    const session = await authOptions.callbacks?.session?.({
+      session: {
+        user: { name: "Ada", email: "ada@pss.edu.mh" },
+        expires: "2099-01-01T00:00:00.000Z",
+      },
+      token: {
+        name: "Ada",
+        email: "ada@pss.edu.mh",
+        role: "ADMIN",
+        picture: "https://photo.example/ada.jpg",
+        sub: "ada",
+      },
+    });
+    expect(session?.user).toEqual(
+      expect.objectContaining({
+        role: "ADMIN",
+        image: "https://photo.example/ada.jpg",
+        email: "ada@pss.edu.mh",
+      }),
+    );
+  });
+
   it("refuses an account outside the PSS domain", async () => {
     const { authOptions } = await loadAuth();
     const allowed = await authOptions.callbacks?.signIn?.(googleAttempt("person@gmail.com"));
