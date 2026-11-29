@@ -12,7 +12,7 @@ export default function LogoutPage() {
       } catch (error) {
         console.error("[LOGOUT]", error);
       }
-      await signOut({ callbackUrl: withBasePath("/") });
+      await signOut({ callbackUrl: withBasePath("/login?signedOut=1") });
     };
     void leave();
   }, []);

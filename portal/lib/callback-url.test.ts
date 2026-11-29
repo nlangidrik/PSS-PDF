@@ -22,6 +22,12 @@ describe("resolveCallbackUrl", () => {
     expect(resolveCallbackUrl("/portal/login?callbackUrl=%2F", authUrl)).toBe(
       "https://pdf.pss.edu.mh/portal/login?callbackUrl=%2F",
     );
+    expect(resolveCallbackUrl("/portal/login?signedOut=1", authUrl)).toBe(
+      "https://pdf.pss.edu.mh/portal/login?signedOut=1",
+    );
+    expect(resolveCallbackUrl("/login?signedOut=1", authUrl)).toBe(
+      "https://pdf.pss.edu.mh/portal/login?signedOut=1",
+    );
   });
 
   it("rejects a different origin", () => {
